@@ -82,34 +82,119 @@ export const projects: Project[] = [
   },
 
   // ==========================================
-  // PROJECT SLOT 2 — PASTE YOUR NEXT PROJECT HERE
+  // PROJECT 2 — ROUTEX
   // ==========================================
   {
-    id: 'project-2',
-    title: 'Featured Project 02',
-    tagline: 'Replace with your second project subtitle',
+    id: 'routex',
+    title: 'RouteX',
+    tagline: 'Delivery Management and Sales Forecasting System',
     shortDescription:
-      'Another ready-to-edit slot for your next project. You can duplicate or remove slots anytime.',
-    role: 'Backend & Systems Developer',
+      'A multi-platform logistics and pharmacy restocking system combining an Electron admin center, a Flutter mobile app, ESP32 GPS telemetry, Cloudflare edge services, OR-Tools routing, and XGBoost demand forecasting.',
+    role: 'Full-Stack Developer & System Analyst',
     year: '2026',
     status: 'featured',
-    tech: ['Spring Boot', 'Java', 'MySQL', 'Docker'],
-    accentColor: '#818cf8',
-    coverImage: undefined,
+    tech: [
+      'Electron',
+      'React',
+      'TypeScript',
+      'Vite',
+      'Flutter',
+      'Cloudflare Workers',
+      'Cloudflare D1',
+      'Python',
+      'FastAPI',
+      'Google OR-Tools',
+      'XGBoost',
+      'ESP32',
+    ],
+    accentColor: '#14b8a6',
+    coverImage: assetPath('images/projects/routex/cover.png'),
     githubUrl: '',
     liveUrl: '',
     details: {
       overview:
-        'Paste a detailed description of your second project here. This content only appears when a visitor clicks the card.',
-      problem: 'Explain the workflow bottleneck or requirement you tackled.',
+        'RouteX is a university Computer Science group project built at the University of Kelaniya by me (Thisath K.S) together with teammates Mendis R.S.R, Dinuka W.M.C, Rubasinghe L, and Salik M.R.M. We created a unified logistics platform to help pharmacy distributors plan delivery stops, monitor trucks live, handle roadside breakdowns, and forecast stock demand. In the project walkthrough, widescreen frames show the desktop Admin Panel (dispatch, live fleet maps, route planning, breakdown reassignment, and ML sales forecasting), while portrait phone screens show the Flutter mobile app used by shop owners and delivery drivers.',
+      problem:
+        'Many small and mid-sized distributors plan delivery routes by hand, lack live visibility once trucks leave the warehouse, struggle to reassign stops quickly after a breakdown, and rely on guesswork instead of sales trends when restocking fast-moving medicines.',
       solution:
-        'Walk through how you structured the database, backend logic, and frontend experience.',
-      features: [
-        'Core feature 1 — update when ready',
-        'Core feature 2 — update when ready',
-        'Core feature 3 — update when ready',
+        'We split the system into a Windows Electron workstation for administrators, a single Flutter codebase for both drivers and shop owners, ESP32-C3 vehicle hardware streaming NMEA GPS and stock data over Bluetooth (BLE), a serverless Cloudflare Workers, Durable Objects, Queues, and D1 SQLite backend, and a Python FastAPI microservice running Google OR-Tools and XGBoost.',
+      highlights: [
+        {
+          label: 'Project Type & Team',
+          value:
+            'University of Kelaniya CS group project. My work covered requirements analysis and full-stack development alongside teammates Mendis R.S.R (mobile UI/UX), Dinuka W.M.C (ML forecasting & mobile), Rubasinghe L (full-stack & ML), and Salik M.R.M (full-stack & testing).',
+        },
+        {
+          label: 'Walkthrough Video Layout',
+          value:
+            'Widescreen screens capture the desktop Admin Panel (fleet maps, OR-Tools routing, breakdown dispatch, and forecasting), while portrait screens show the Drivers and Shop Owners Mobile App workflows.',
+        },
+        {
+          label: 'Routing & Live Telemetry',
+          value:
+            'Google OR-Tools solves multi-stop capacity routes (kg and m3) within 5 seconds. Every 3 seconds, ESP32 GPS telemetry syncs via Flutter BLE to Cloudflare Durable Objects and flushes in batches through Cloudflare Queues into D1.',
+        },
+        {
+          label: 'Forecasting Results',
+          value:
+            'Hybrid XGBoost and 90-day ABC segmentation across 23 mapped pharmacy SKUs (with a 1.07x buffer for Class A/B items and 2x historical clamping for Class C items), reaching R2 = 0.8710, 18.82% wMAPE, 92.16 MAE, and 515.07 RMSE.',
+        },
       ],
-      gallery: [],
+      videoUrl: 'https://drive.google.com/file/d/1XZK2cqI4YBBbBJRgaASbHTt65pWsk4mO/view?usp=sharing',
+      videoTitle: 'Walkthrough Demo: Admin Panel (Widescreen) & Mobile App (Portrait)',
+      videoPoster: assetPath('images/projects/routex/poster.png'),
+      features: [
+        'Admin Operations Dashboard (Desktop): Track daily routes, active drivers, delivery completion rates, approved orders, and urgent SKU restock summaries in one workspace.',
+        'Capacitated Route Planning (Google OR-Tools): Solve multi-stop delivery sequences using PATH_CHEAPEST_ARC and GUIDED_LOCAL_SEARCH with Haversine distances, truck weight (kg) and volume (m3) caps, and a 5-second timeout.',
+        'Live Fleet Map & ESP32 Telemetry: Vehicles stream NMEA GPS data over Bluetooth (BLE) from an ESP32 module to the Flutter driver app, buffering live coordinates in Cloudflare Durable Objects with 3-second polling and async Queue writes to D1.',
+        'Breakdown Recovery Dispatch: Drivers report faults in one tap on mobile, triggering a live breakdown alert on the desktop Admin Panel so dispatchers can reassign remaining stops and hand over cargo to another active driver.',
+        'Dual-Role Mobile App (Flutter): Shop owners browse live warehouse inventory, check total order weights, and send restock orders, while drivers sync with onboard telemetry, follow turn-by-turn routes, and mark deliveries.',
+        'ML Demand Forecasting (XGBoost + ABC): Seven-day SKU predictions classify inventory into Class A, B, and C tiers, surface urgency levels, and calculate recommended restock quantities.',
+      ],
+      gallery: [
+        {
+          src: assetPath('images/projects/routex/01-admin-dashboard.png'),
+          badge: 'Admin Panel (Desktop)',
+          caption:
+            'Operations dashboard tracking daily routes, active drivers, and weekly delivery completion rates.',
+        },
+        {
+          src: assetPath('images/projects/routex/02-admin-live-tracking.png'),
+          badge: 'Admin Panel (Desktop)',
+          caption:
+            'Real-time fleet tracking map displaying live truck markers and numbered pharmacy stops.',
+        },
+        {
+          src: assetPath('images/projects/routex/03-admin-route-planning.png'),
+          badge: 'Admin Panel (Desktop)',
+          caption:
+            'Multi-stop route editor and driver assignment powered by the Google OR-Tools solver.',
+        },
+        {
+          src: assetPath('images/projects/routex/04-admin-breakdown-dispatch.png'),
+          badge: 'Admin Panel (Desktop)',
+          caption:
+            'Live vehicle breakdown alert and relief driver dispatch reassignment workflow.',
+        },
+        {
+          src: assetPath('images/projects/routex/05-admin-ml-forecasting.png'),
+          badge: 'Admin Panel (Desktop)',
+          caption:
+            'Seven-day SKU demand predictions, recommended restock quantities, and urgency filters.',
+        },
+        {
+          src: assetPath('images/projects/routex/06-mobile-shop-order.png'),
+          badge: 'Shop Owners View (Mobile)',
+          caption:
+            'Retail shop owners browse warehouse stock, verify total order weight, and submit restock requests.',
+        },
+        {
+          src: assetPath('images/projects/routex/07-mobile-driver-route.png'),
+          badge: 'Drivers View (Mobile)',
+          caption:
+            'Delivery drivers follow optimized stop sequences, sync with ESP32 truck telemetry, and report breakdowns.',
+        },
+      ],
     },
   },
 

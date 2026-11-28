@@ -1,12 +1,18 @@
 import type { ReactNode } from 'react'
 import {
   AppWindow,
+  BarChart3,
+  Cloud,
   Code2,
   Container,
+  Cpu,
   Database,
+  GitFork,
   Globe,
   Layers,
+  MapPin,
   Server,
+  Zap,
 } from 'lucide-react'
 
 interface TechIconProps {
@@ -126,18 +132,69 @@ function renderBrandSvg(key: string): ReactNode | null {
     return <Layers className="h-4 w-4 text-[#f472b6]" />
   }
 
-  if (key.includes('mysql') || key.includes('sqlite') || key.includes('postgres')) {
+  if (key.includes('flutter') || key.includes('dart')) {
+    return (
+      <svg viewBox="0 0 24 24" className="h-4 w-4 text-[#38bdf8]" fill="currentColor">
+        <path d="M14.3 3 5.2 12.1l2.8 2.8L19.9 3h-5.6zm0 8.5-4.9 4.9 4.9 4.9h5.6l-4.9-4.9 4.9-4.9h-5.6z" fillOpacity="0.88" />
+      </svg>
+    )
+  }
+
+  if (key.includes('python')) {
+    return (
+      <svg viewBox="0 0 24 24" className="h-4 w-4 text-[#3b82f6]" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 3.5c-3 0-3.5 1.3-3.5 2.7v2h7v1.2H7c-1.8 0-3.2 1.2-3.2 3.6s1.4 3.6 3.2 3.6h1.6v-2c0-1.4 1.1-2.5 2.5-2.5h4.4c1.3 0 2.3-1 2.3-2.3V6.2c0-1.4-1.2-2.7-3.3-2.7H12z" fill="currentColor" fillOpacity="0.16" />
+        <path d="M15.5 16.6v1.2c0 1.4-1.2 2.7-3.5 2.7-2.2 0-3.5-1.1-3.5-2.7v-1.2" />
+        <circle cx="10.3" cy="6.1" r="0.7" fill="currentColor" stroke="none" />
+      </svg>
+    )
+  }
+
+  if (key.includes('fastapi')) {
+    return (
+      <svg viewBox="0 0 24 24" className="h-4 w-4 text-[#10b981]" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="9" fill="currentColor" fillOpacity="0.15" />
+        <path d="m13 6.5-5 6.3h4l-1 4.7 5-6.3h-4l1-4.7z" fill="currentColor" />
+      </svg>
+    )
+  }
+
+  if (key.includes('or-tools') || key.includes('routing')) {
+    return <GitFork className="h-4 w-4 text-[#f59e0b]" />
+  }
+
+  if (key.includes('xgboost') || key.includes('scikit') || key.includes('recharts')) {
+    return <BarChart3 className="h-4 w-4 text-[#14b8a6]" />
+  }
+
+  if (key.includes('esp32')) {
+    return <Cpu className="h-4 w-4 text-[#f43f5e]" />
+  }
+
+  if (key.includes('vite')) {
+    return <Zap className="h-4 w-4 text-[#eab308]" />
+  }
+
+  if (key.includes('leaflet')) {
+    return <MapPin className="h-4 w-4 text-[#22c55e]" />
+  }
+
+  if (key.includes('mysql') || key.includes('sqlite') || key.includes('postgres') || key.includes('d1')) {
     return (
       <Database
         className={`h-4 w-4 ${
           key.includes('mysql')
             ? 'text-[#0284c7]'
-            : key.includes('sqlite')
-              ? 'text-[#2563eb]'
+            : key.includes('sqlite') || key.includes('d1')
+              ? 'text-[#f97316]'
               : 'text-[#6366f1]'
         }`}
       />
     )
+  }
+
+  if (key.includes('cloudflare')) {
+    return <Cloud className="h-4 w-4 text-[#f97316]" />
   }
 
   if (key.includes('docker')) {

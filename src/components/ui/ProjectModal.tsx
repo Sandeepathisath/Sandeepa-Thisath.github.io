@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   CheckCircle2,
@@ -12,7 +12,12 @@ import {
   X,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import type { Project, ProjectGalleryItem } from '../../types/portfolio'
+import type {
+  Project,
+  ProjectDetails,
+  ProjectGalleryItem,
+  ProjectVideoItem,
+} from '../../types/portfolio'
 import { GitHubIcon } from './BrandIcons'
 import { TechIcon } from './TechIcon'
 
@@ -123,6 +128,140 @@ function resolveVideoSource(rawUrl?: string): ResolvedVideo {
   return null
 }
 
+type NormalizedGalleryItem = ProjectGalleryItem & { alt: string }
+
+interface ResolvedProjectVideo {
+  url: string
+  title: string
+  poster?: string
+  badge?: string
+  source: Exclude<ResolvedVideo, null>
+}
+
+function normalizeProjectVideos(
+  details: ProjectDetails | undefined,
+  fallbackPoster?: string,
+): ResolvedProjectVideo[] {
+  if (!details) return []
+
+  const rawList: ProjectVideoItem[] = []
+  if (details.videos && details.videos.length > 0) {
+    rawList.push(...details.videos)
+  }
+  if (details.videoUrl) {
+    const alreadyListed = rawList.some(
+      (item) => item.url.trim() === details.videoUrl?.trim(),
+    )
+    if (!alreadyListed) {
+      rawList.unshift({
+        url: details.videoUrl,
+        title: details.videoTitle,
+        poster: details.videoPoster,
+      })
+    }
+  }
+
+  const resolved: ResolvedProjectVideo[] = []
+  for (let i = 0; i < rawList.length; i++) {
+    const item = rawList[i]
+    const source = resolveVideoSource(item.url)
+    if (!source) continue
+    resolved.push({
+      url: item.url,
+      title: item.title ?? details.videoTitle ?? `Demo Video ${i + 1}`,
+      poster: item.poster ?? details.videoPoster ?? fallbackPoster,
+      badge: item.badge,
+      source,
+    })
+  }
+  return resolved
+}
+
+const horizontalSlideVariants = {
+  enter: (dir: number) => ({ opacity: 0, x: dir >= 0 ? 28 : -28 }),
+  center: { opacity: 1, x: 0 },
+  exit: (dir: number) => ({ opacity: 0, x: dir >= 0 ? -28 : 28 }),
+}
+
+function useCarouselDeck(count: number) {
+  const [state, setState] = useState({ index: 0, direction: 1 })
+  const safeIndex = count > 0 ? Math.min(state.index, count - 1) : 0
+
+  const goPrev = () => {
+    if (count <= 1) return
+    setState((prev) => ({
+      index: (Math.min(prev.index, count - 1) - 1 + count) % count,
+      direction: -1,
+    }))
+  }
+
+  const goNext = () => {
+    if (count <= 1) return
+    setState((prev) => ({
+      index: (Math.min(prev.index, count - 1) + 1) % count,
+      direction: 1,
+    }))
+  }
+
+  const jumpTo = (targetIndex: number) => {
+    if (count <= 1 || targetIndex === safeIndex) return
+    setState({
+      index: targetIndex,
+      direction: targetIndex > safeIndex ? 1 : -1,
+    })
+  }
+
+  return {
+    activeIndex: safeIndex,
+    direction: state.direction,
+    goPrev,
+    goNext,
+    jumpTo,
+  }
+}
+
+interface HorizontalPagerPillProps {
+  currentIndex: number
+  total: number
+  onPrev: () => void
+  onNext: () => void
+  itemName: string
+}
+
+function HorizontalPagerPill({
+  currentIndex,
+  total,
+  onPrev,
+  onNext,
+  itemName,
+}: HorizontalPagerPillProps) {
+  if (total <= 1) return null
+
+  return (
+    <div className="inline-flex items-center gap-1 rounded-full border border-[var(--glass-border)] bg-[var(--pill-bg)] p-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+      <button
+        type="button"
+        onClick={onPrev}
+        aria-label={`Previous ${itemName}`}
+        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-[var(--text-secondary)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+      >
+        <ChevronLeft className="h-3.5 w-3.5" />
+      </button>
+      <span className="min-w-[2.5rem] text-center tabular-nums text-[var(--text-primary)]">
+        {currentIndex + 1} / {total}
+      </span>
+      <button
+        type="button"
+        onClick={onNext}
+        aria-label={`Next ${itemName}`}
+        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-[var(--text-secondary)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+      >
+        <ChevronRight className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  )
+}
+
 interface StudioVideoStageProps {
   projectTitle: string
   videoTitle: string
@@ -217,12 +356,276 @@ function StudioVideoStage({
             onLoad={() => setIsFrameReady(true)}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
             allowFullScreen
-            className={`h-full w-full border-0 transition-opacity duration-300 ${
-              isFrameReady ? 'opacity-100' : 'opacity-0'
-            }`}
+            className={`h-full w-full border-0 transition-opacity duration-300 ${isFrameReady ? 'opacity-100' : 'opacity-0'
+              }`}
           />
         </div>
       )}
+    </div>
+  )
+}
+
+interface StudioVideoDeckProps {
+  projectTitle: string
+  videos: ResolvedProjectVideo[]
+  accentColor: string
+  isTheaterMode: boolean
+  onToggleTheater: () => void
+}
+
+function StudioVideoDeck({
+  projectTitle,
+  videos,
+  accentColor,
+  isTheaterMode,
+  onToggleTheater,
+}: StudioVideoDeckProps) {
+  const { activeIndex, direction, goPrev, goNext, jumpTo } = useCarouselDeck(
+    videos.length,
+  )
+  const current = videos[activeIndex]
+  if (!current) return null
+
+  return (
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <PlayCircle className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
+          <h4 className="truncate text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            {current.title}
+          </h4>
+        </div>
+        <div className="flex items-center gap-2">
+          <HorizontalPagerPill
+            currentIndex={activeIndex}
+            total={videos.length}
+            onPrev={goPrev}
+            onNext={goNext}
+            itemName="video"
+          />
+          <button
+            type="button"
+            onClick={onToggleTheater}
+            className="apple-pill inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+          >
+            {isTheaterMode ? (
+              <>
+                <Minimize2 className="h-3 w-3 text-[var(--accent-primary)]" />
+                <span>Standard View</span>
+              </>
+            ) : (
+              <>
+                <Maximize2 className="h-3 w-3 text-[var(--accent-primary)]" />
+                <span>Theater View (HD)</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      <div className="relative overflow-hidden rounded-2xl">
+        <AnimatePresence mode="wait" custom={direction} initial={false}>
+          <motion.div
+            key={`${current.url}-${activeIndex}`}
+            custom={direction}
+            variants={horizontalSlideVariants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ duration: 0.2, ease: 'easeOut' }}
+          >
+            <StudioVideoStage
+              projectTitle={projectTitle}
+              videoTitle={current.title}
+              videoSource={current.source}
+              posterSrc={current.poster}
+              accentColor={accentColor}
+            />
+          </motion.div>
+        </AnimatePresence>
+      </div>
+
+      {videos.length > 1 && (
+        <div className="flex flex-wrap gap-1.5">
+          {videos.map((clip, idx) => {
+            const isActive = idx === activeIndex
+            return (
+              <button
+                key={`${clip.url}-${idx}`}
+                type="button"
+                onClick={() => jumpTo(idx)}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] ${isActive
+                    ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--text-primary)]'
+                    : 'border-[var(--glass-border)] bg-[var(--pill-bg)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+              >
+                <span className="tabular-nums opacity-70">{idx + 1}.</span>
+                <span className="max-w-[16rem] truncate">
+                  {clip.badge ?? clip.title}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+interface ScreenshotCarouselDeckProps {
+  projectTitle: string
+  items: NormalizedGalleryItem[]
+  accentColor: string
+  onOpenLightbox: (index: number) => void
+}
+
+function ScreenshotCarouselDeck({
+  projectTitle,
+  items,
+  accentColor,
+  onOpenLightbox,
+}: ScreenshotCarouselDeckProps) {
+  const { activeIndex, direction, goPrev, goNext, jumpTo } = useCarouselDeck(
+    items.length,
+  )
+  const touchStartX = useRef<number | null>(null)
+  const current = items[activeIndex]
+  if (!current) return null
+
+  return (
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          Screenshots ({items.length})
+        </h4>
+        <div className="flex items-center gap-2">
+          <HorizontalPagerPill
+            currentIndex={activeIndex}
+            total={items.length}
+            onPrev={goPrev}
+            onNext={goNext}
+            itemName="screenshot"
+          />
+          <span className="hidden text-[11px] text-[var(--text-muted)] sm:inline">
+            Click preview to expand
+          </span>
+        </div>
+      </div>
+
+      {/* Compact Fixed-Height Horizontal Carousel Viewport */}
+      <div
+        style={{ backgroundColor: 'var(--surface-subtle)' }}
+        className="overflow-hidden rounded-2xl border border-[var(--glass-border)]"
+      >
+        <div
+          className="relative aspect-video w-full overflow-hidden bg-[#060913]"
+          onTouchStart={(event) => {
+            touchStartX.current = event.touches[0]?.clientX ?? null
+          }}
+          onTouchEnd={(event) => {
+            const startX = touchStartX.current
+            touchStartX.current = null
+            if (startX === null || items.length <= 1) return
+            const endX = event.changedTouches[0]?.clientX
+            if (endX === undefined) return
+            const deltaX = endX - startX
+            if (deltaX <= -40) goNext()
+            else if (deltaX >= 40) goPrev()
+          }}
+        >
+          <AnimatePresence mode="wait" custom={direction} initial={false}>
+            <motion.button
+              key={current.src}
+              type="button"
+              custom={direction}
+              variants={horizontalSlideVariants}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+              onClick={() => onOpenLightbox(activeIndex)}
+              aria-label={`Expand ${projectTitle} screenshot ${activeIndex + 1}`}
+              className="group relative flex h-full w-full cursor-pointer items-center justify-center overflow-hidden text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+            >
+              <img
+                src={current.src}
+                alt={current.alt}
+                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+              />
+              {current.badge && (
+                <span className="apple-glass-strong absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)]">
+                  <span
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: accentColor }}
+                  />
+                  <span>{current.badge}</span>
+                </span>
+              )}
+              <span className="apple-glass-strong absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] opacity-90 transition group-hover:opacity-100">
+                <Maximize2 className="h-3 w-3 text-[var(--accent-primary)]" />
+                <span>Zoom</span>
+              </span>
+            </motion.button>
+          </AnimatePresence>
+
+          {items.length > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={goPrev}
+                aria-label="Previous screenshot"
+                className="absolute left-2.5 top-1/2 z-20 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-slate-950/65 text-white shadow-lg backdrop-blur-md transition hover:scale-105 hover:bg-slate-950/85 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] sm:left-3 sm:h-9 sm:w-9"
+              >
+                <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" />
+              </button>
+              <button
+                type="button"
+                onClick={goNext}
+                aria-label="Next screenshot"
+                className="absolute right-2.5 top-1/2 z-20 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-slate-950/65 text-white shadow-lg backdrop-blur-md transition hover:scale-105 hover:bg-slate-950/85 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] sm:right-3 sm:h-9 sm:w-9"
+              >
+                <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
+              </button>
+            </>
+          )}
+        </div>
+
+        {(current.caption || items.length > 1) && (
+          <div className="space-y-2 border-t border-[var(--divider)] px-3.5 py-2.5">
+            {current.caption && (
+              <p className="text-xs leading-snug text-[var(--text-secondary)]">
+                {current.caption}
+              </p>
+            )}
+            {items.length > 1 && (
+              <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+                {items.map((thumb, idx) => {
+                  const isActive = idx === activeIndex
+                  return (
+                    <button
+                      key={thumb.src}
+                      type="button"
+                      onClick={() => jumpTo(idx)}
+                      aria-label={`Show screenshot ${idx + 1}: ${thumb.badge ?? thumb.alt}`}
+                      className={`relative h-10 w-18 shrink-0 cursor-pointer overflow-hidden rounded-lg border transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] sm:h-11 sm:w-20 ${isActive
+                          ? 'border-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)] opacity-100'
+                          : 'border-[var(--glass-border)] opacity-60 hover:opacity-95'
+                        }`}
+                    >
+                      <img
+                        src={thumb.src}
+                        alt=""
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
@@ -249,11 +652,13 @@ export function ProjectModal({ project, onClose }: ProjectModalProps) {
           onClose()
         }
       } else if (lightboxIndex !== null && galleryItems.length > 1) {
-        if (event.key === 'ArrowRight') {
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+          event.preventDefault()
           setLightboxIndex((prev) =>
             prev === null ? null : (prev + 1) % galleryItems.length,
           )
-        } else if (event.key === 'ArrowLeft') {
+        } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+          event.preventDefault()
           setLightboxIndex((prev) =>
             prev === null
               ? null
@@ -275,7 +680,10 @@ export function ProjectModal({ project, onClose }: ProjectModalProps) {
 
   if (typeof document === 'undefined') return null
 
-  const videoSource = resolveVideoSource(project?.details.videoUrl)
+  const projectVideos = normalizeProjectVideos(
+    project?.details,
+    project?.coverImage,
+  )
 
   const handleCloseModal = () => {
     setLightboxIndex(null)
@@ -303,9 +711,8 @@ export function ProjectModal({ project, onClose }: ProjectModalProps) {
             exit={{ opacity: 0, scale: 0.96, y: 14 }}
             transition={{ duration: 0.22, ease: 'easeOut' }}
             onClick={(event) => event.stopPropagation()}
-            className={`apple-glass-strong flex max-h-[90vh] w-full flex-col overflow-hidden rounded-3xl transition-[max-width] duration-300 ${
-              isTheaterMode ? 'max-w-6xl' : 'max-w-[940px]'
-            }`}
+            className={`apple-glass-strong flex max-h-[90vh] w-full flex-col overflow-hidden rounded-3xl transition-[max-width] duration-300 ${isTheaterMode ? 'max-w-6xl' : 'max-w-[940px]'
+              }`}
           >
             {/* Fixed Modal Header */}
             <div className="flex shrink-0 items-center justify-between gap-4 border-b border-[var(--divider)] px-5 py-4 sm:px-7">
@@ -386,43 +793,16 @@ export function ProjectModal({ project, onClose }: ProjectModalProps) {
                 </div>
               )}
 
-              {/* Embedded Demo Video (YouTube / Google Drive / Vimeo / MP4) */}
-              {videoSource && (
-                <div className="space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <PlayCircle className="h-4 w-4 text-[var(--accent-primary)]" />
-                      <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                        {project.details.videoTitle ?? 'Demo Video'}
-                      </h4>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setIsTheaterMode((prev) => !prev)}
-                      className="apple-pill inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
-                    >
-                      {isTheaterMode ? (
-                        <>
-                          <Minimize2 className="h-3 w-3 text-[var(--accent-primary)]" />
-                          <span>Standard View</span>
-                        </>
-                      ) : (
-                        <>
-                          <Maximize2 className="h-3 w-3 text-[var(--accent-primary)]" />
-                          <span>Theater View (HD)</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                  <StudioVideoStage
-                    key={project.id}
-                    projectTitle={project.title}
-                    videoTitle={project.details.videoTitle ?? 'Demo Video'}
-                    videoSource={videoSource}
-                    posterSrc={project.details.videoPoster ?? project.coverImage}
-                    accentColor={project.accentColor}
-                  />
-                </div>
+              {/* Embedded Demo Video Deck (Single or Multi-Video Vertical Swap) */}
+              {projectVideos.length > 0 && (
+                <StudioVideoDeck
+                  key={project.id}
+                  projectTitle={project.title}
+                  videos={projectVideos}
+                  accentColor={project.accentColor}
+                  isTheaterMode={isTheaterMode}
+                  onToggleTheater={() => setIsTheaterMode((prev) => !prev)}
+                />
               )}
 
               {/* Overview / Problem / Solution */}
@@ -477,56 +857,15 @@ export function ProjectModal({ project, onClose }: ProjectModalProps) {
                 </div>
               )}
 
-              {/* Optional Gallery Screenshots (Click to Expand) */}
+              {/* Horizontal-Swipe Screenshot Showcase (Click Preview to Expand) */}
               {galleryItems.length > 0 && (
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                      Screenshots ({galleryItems.length})
-                    </h4>
-                    <span className="text-[11px] text-[var(--text-muted)]">
-                      Click any preview to expand
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {galleryItems.map((item, index) => (
-                      <button
-                        key={item.src}
-                        type="button"
-                        onClick={() => setLightboxIndex(index)}
-                        style={{ backgroundColor: 'var(--surface-subtle)' }}
-                        className="group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-[var(--glass-border)] text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
-                      >
-                        <div className="relative aspect-video w-full overflow-hidden">
-                          <img
-                            src={item.src}
-                            alt={item.alt}
-                            loading="lazy"
-                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                          />
-                          {item.badge && (
-                            <span className="apple-glass-strong absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-primary)]">
-                              <span
-                                className="h-1.5 w-1.5 rounded-full"
-                                style={{ backgroundColor: project.accentColor }}
-                              />
-                              <span>{item.badge}</span>
-                            </span>
-                          )}
-                          <span className="apple-glass-strong absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] opacity-85 transition group-hover:opacity-100">
-                            <Maximize2 className="h-3 w-3 text-[var(--accent-primary)]" />
-                            <span>Zoom</span>
-                          </span>
-                        </div>
-                        {item.caption && (
-                          <div className="border-t border-[var(--divider)] px-3 py-2 text-xs leading-snug text-[var(--text-secondary)]">
-                            {item.caption}
-                          </div>
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <ScreenshotCarouselDeck
+                  key={project.id}
+                  projectTitle={project.title}
+                  items={galleryItems}
+                  accentColor={project.accentColor}
+                  onOpenLightbox={setLightboxIndex}
+                />
               )}
 
               {/* Tech Stack */}

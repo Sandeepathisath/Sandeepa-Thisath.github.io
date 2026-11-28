@@ -42,6 +42,13 @@ export interface ProjectGalleryItem {
   badge?: string
 }
 
+export interface ProjectVideoItem {
+  url: string
+  title?: string
+  poster?: string
+  badge?: string
+}
+
 export interface ProjectDetails {
   overview: string
   problem: string
@@ -51,6 +58,7 @@ export interface ProjectDetails {
   videoUrl?: string
   videoTitle?: string
   videoPoster?: string
+  videos?: ProjectVideoItem[]
   gallery?: Array<string | ProjectGalleryItem>
 }
 
